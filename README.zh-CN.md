@@ -42,6 +42,8 @@ Windows 10/11 x64、Microsoft Edge WebView2 Runtime 和 Windows `WebClient` 服�
 pwsh -NoProfile -File build.ps1
 ```
 
+发布新版时，修改 `package.json` 中的 `version` 后运行 `npm run sync-version`。打包脚本也会同步并检查版本，生成 `release/SHA256SUMS.txt`。
+
 ## 开源协议
 
-MIT，详见 [LICENSE](LICENSE)。
+版权所有 © 2026 Lovest20018。自 v3.2.1 起，WebDAV Drive 使用 [GNU 通用公共许可证第 3 版](LICENSE)（仅限第 3 版，`GPL-3.0-only`）。[v3.2.0](https://github.com/Lovest20018/webdav-drive/releases/tag/v3.2.0) 仍按 MIT 协议发布。

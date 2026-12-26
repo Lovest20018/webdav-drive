@@ -8,6 +8,104 @@ export const language = ref<Language>("en");
 // The UI keeps its source copy in Simplified Chinese. This table is deliberately
 // plain text so it also covers labels emitted by the backend and toast messages.
 const EN: Record<string, string> = {
+  "后台响应超时，操作结果未知，请刷新确认": "The agent timed out. Refresh to check whether the operation completed.",
+  "后台已退出，请重新启动 WebDAV Drive": "The agent has stopped. Restart WebDAV Drive.",
+  "后台忙，请稍后重试": "The agent is busy. Try again shortly.",
+  "后台正在退出，请稍候": "The agent is shutting down. Please wait.",
+  "请求格式无效": "Invalid request format.",
+  "请等待当前操作完成": "Wait for the current operation to finish.",
+  "服务器不存在，请刷新": "Server not found. Refresh the list.",
+  "请等待该服务器当前挂载操作完成": "Wait for the current drive operation on this server to finish.",
+  "目标盘符正在处理中，请稍候": "This drive is busy. Try again shortly.",
+  "请填写密码，修改服务器地址或用户名时需重新输入": "Enter the password again after changing the server URL or username.",
+  "盘符映射不存在，请刷新": "Drive mapping not found. Refresh the list.",
+  "请先断开该驱动器": "Disconnect this drive first.",
+  "已清理残留的开机启动项": "Removed the obsolete startup entry.",
+  "自动连接需要先在编辑服务器中勾选「记住密码」": "Enable Remember password in the server editor before using auto-connect.",
+  "正在处理，请稍候": "Operation in progress. Please wait.",
+  "请输入密码": "Enter a password.",
+  "服务器不存在": "Server not found.",
+  "该服务器没有可操作的盘符映射": "This server has no available drive mappings.",
+  "该服务器正在处理中，请稍候": "This server is busy. Try again shortly.",
+  "WebClient 启动超时": "WebClient took too long to start.",
+  "全局自动连接与断线恢复已关闭，请先开启": "Enable global auto-connect and recovery first.",
+  "已触发恢复所有自动连接": "Requested recovery for all automatic connections.",
+  "操作无效": "Invalid operation.",
+  "请输入服务器地址": "Enter a server URL.",
+  "请检查服务器与目录映射信息": "Check the server and folder mappings.",
+  "缺少开关状态": "Missing toggle state.",
+  "设置格式无效": "Invalid settings format.",
+  "未找到配置目录": "Configuration folder not found.",
+  "当前目录不支持自动清理界面缓存": "Automatic cache cleanup is unavailable for this folder.",
+  "已安排在关闭管理窗口后清理 WebView2 磁盘缓存": "WebView2 disk cache will be cleared when the window closes.",
+  "盘符映射不存在": "Drive mapping not found.",
+  "盘符未连接": "Drive disconnected.",
+  "状态检查间隔需在 15 至 3600 秒之间": "The status check interval must be 15 to 3600 seconds.",
+  "重连基础间隔需在 3 至 120 秒之间": "The base retry interval must be 3 to 120 seconds.",
+  "最大重试次数不能超过 10 次": "The retry limit cannot exceed 10.",
+  "日志保留条数需在 50 至 1000 条之间": "Keep between 50 and 1000 log entries.",
+  "共享目录包含无效字符或非法路径": "The shared folder contains invalid characters or an invalid path.",
+  "请输入完整的 WebDAV 地址": "Enter the full WebDAV URL.",
+  "仅支持不含账号、参数及片段的 HTTP(S) 地址": "Use an HTTP or HTTPS URL without credentials, query parameters or fragments.",
+  "缺少服务器地址": "Missing server URL.",
+  "请使用域名或 IPv4 地址": "Use a domain name or IPv4 address.",
+  "路径编码无效": "Invalid path encoding.",
+  "盘符无效": "Invalid drive letter.",
+  "请填写有效的目录名称与路径": "Enter a valid folder name and path.",
+  "自动连接需要先开启「记住密码」": "Enable Remember password before using auto-connect.",
+  "服务器标识无效": "Invalid server ID.",
+  "请填写服务器名称、地址和用户名": "Enter a server name, URL and username.",
+  "请至少添加一个目录盘符映射": "Add at least one folder mapping.",
+  "服务器标识重复": "Duplicate server ID.",
+  "同一服务器端点请使用相同账号": "Use the same account for this server endpoint.",
+  "无法打开默认浏览器": "Cannot open the default browser.",
+  "密码为空": "The password is empty.",
+  "凭据内容为空": "The saved credential is empty.",
+  "凭据编码无效": "Invalid credential encoding.",
+  "请输入有效密码": "Enter a valid password.",
+  "密码过长，无法保存到 Windows 凭据管理器": "The password is too long for Windows Credential Manager.",
+  "检测到符号链接或目录联接，已拒绝操作以保护数据安全": "Operation blocked because the path contains a symbolic link or junction.",
+  "缓存路径包含符号链接或目录联接，已拒绝清理": "Cleanup blocked because the cache path contains a symbolic link or junction.",
+  "检测到自定义 WebView2 数据目录（WEBVIEW2_USER_DATA_FOLDER），为防止误删已禁用自动清理": "Cache cleanup is disabled for custom WebView2 data folders (WEBVIEW2_USER_DATA_FOLDER).",
+  "未找到 LOCALAPPDATA 目录": "LOCALAPPDATA folder not found.",
+  "缓存根目录为符号链接或目录联接，已拒绝访问": "Access blocked because the cache root is a symbolic link or junction.",
+  "WebView2 磁盘缓存已为空": "The WebView2 disk cache is already empty.",
+  "缓存根目录为符号链接或目录联接，已拒绝清理": "Cleanup blocked because the cache root is a symbolic link or junction.",
+  "请在更多操作中确认清理旧映射": "Confirm removal of the old mapping under More actions.",
+  "盘符状态或目标已变化，取消断开": "The drive state or target changed. Disconnect canceled.",
+  "驱动器正在使用，请关闭相关文件和窗口后重试": "Drive in use. Close open files and windows, then try again.",
+  "映射仍存在，请刷新后检查 Windows 网络驱动器": "The mapping still exists. Refresh and check Windows network drives.",
+  "WebClient 已禁用，请先启用该服务": "Enable the WebClient service first.",
+  "当前为普通用户权限，无法直接拉起 WebClient 服务；若服务为手动模式，挂载盘符时 Windows 会尝试按需自动启动": "A standard user cannot start WebClient directly. Windows may start it on demand when you connect a drive.",
+  "WebClient 已禁用，请先在 Windows「服务」中启用": "Enable WebClient in Windows Services first.",
+  "盘符已被占用": "Drive letter already in use.",
+  "需要密码": "Password required.",
+  "Windows 保留了旧映射，请确认目标后清理": "Windows retained an old mapping. Verify the target before removing it.",
+  "Windows 尚未确认映射，请刷新状态": "Windows has not confirmed this mapping. Refresh the status.",
+  "地址错误": "Invalid URL.",
+  "WebDAV XML 响应过于复杂，请手动输入目录路径": "The WebDAV response is too complex. Enter the folder path manually.",
+  "WebDAV XML 响应不完整": "Incomplete WebDAV XML response.",
+  "WebDAV XML 根元素后包含非法内容": "Unexpected content after the WebDAV XML root.",
+  "WebDAV XML 注释未闭合": "Unclosed WebDAV XML comment.",
+  "WebDAV XML CDATA 未闭合": "Unclosed WebDAV XML CDATA section.",
+  "WebDAV XML 处理指令未闭合": "Unclosed WebDAV XML processing instruction.",
+  "WebDAV XML 声明未闭合": "Unclosed WebDAV XML declaration.",
+  "WebDAV XML 标签未闭合": "Unclosed WebDAV XML tag.",
+  "WebDAV XML 闭合标签不匹配": "Mismatched WebDAV XML closing tag.",
+  "WebDAV XML 闭合标签与开始标签不匹配": "Mismatched WebDAV XML tags.",
+  "WebDAV XML 包含空标签": "Empty WebDAV XML tag.",
+  "WebDAV XML 包含多个根元素": "Multiple WebDAV XML roots.",
+  "服务器未返回有效的 WebDAV Multi-Status 响应": "The server did not return a valid WebDAV Multi-Status response.",
+  "WebDAV XML 嵌套层级过深": "WebDAV XML nesting is too deep.",
+  "服务器返回的 WebDAV XML 不完整或格式无效": "The server returned incomplete or invalid WebDAV XML.",
+  "当前为 HTTP 明文地址，默认不自动发送已保存密码浏览目录；如确认处于可信内网，请勾选「允许 HTTP 凭据浏览」后重试": "Saved passwords are blocked over HTTP. Only on a trusted network, allow saved credentials over HTTP and try again.",
+  "目录浏览超时，请检查网络连接或手动输入目录路径": "Folder browsing timed out. Check the network or enter a path manually.",
+  "目录列表响应过大，请手动输入子目录路径": "Folder list too large. Enter a subfolder path manually.",
+  "服务器需要登录，请先填写用户名和密码后再浏览目录": "Sign in with your username and password to browse folders.",
+  "账号或密码错误，服务器拒绝访问（HTTP 401）": "Incorrect username or password (HTTP 401).",
+  "当前账号无权浏览该目录（HTTP 403）": "This account cannot browse the folder (HTTP 403).",
+  "目标目录不存在（HTTP 404）": "Folder not found (HTTP 404).",
+  "该地址不支持 WebDAV 目录枚举（HTTP 405）": "This URL does not support WebDAV folder browsing (HTTP 405).",
   "当前未运行，可点击「尝试启动」检查或拉起服务": "WebClient is stopped. Select Try to start to check it.",
   "我的驱动器": "My Drives",
   "活动日志": "Activity Log",
@@ -175,8 +273,7 @@ const EN: Record<string, string> = {
   "当前目录不支持自动清理界面缓存。": "This folder does not support automatic UI-cache cleanup.",
   "仅清理磁盘与着色器缓存目录，关闭管理窗口后由后台安全执行，不影响驱动器映射。": "Only disk and shader caches are removed. The background service runs this after the window closes without affecting mappings.",
   "项目仓库、架构特点与使用注意事项": "Project repository, architecture, and usage notes",
-  "MIT 协议": "MIT License",
-  "轻量级 Windows WebDAV 网络驱动器客户端，采用 Rust 原生托盘后台 + 按需启动的 Tauri 2 / Vue 3 管理界面，基于 MIT 协议开源。": "A lightweight Windows WebDAV drive client with a native Rust tray agent and an on-demand Tauri 2 / Vue 3 management window, released under the MIT License.",
+  "轻量级 Windows WebDAV 网络驱动器客户端，采用 Rust 原生托盘后台 + 按需启动的 Tauri 2 / Vue 3 管理界面，基于 GPL-3.0-only 协议开源。": "A lightweight Windows WebDAV drive client with a native Rust tray agent and an on-demand Tauri 2 / Vue 3 management window, released under GNU GPL version 3 only.",
   "单台 WebDAV 服务器只需配置一次地址与账号密码，即可为多个子目录分别分配不同 Windows 盘符，并支持通过「浏览服务器目录」直接勾选映射。": "Configure a WebDAV server once, then assign different Windows drive letters to multiple folders by selecting them in Browse server folders.",
   "基于 Windows 原生 WebClient 服务与 WNet 网络盘映射，文件传输由系统直接处理；关闭窗口后界面进程完全退出，仅保留低占用后台驻留托盘。": "Windows WebClient and WNet handle drive mapping and file transfer. The UI exits completely when closed while the low-resource tray agent remains running.",
   "账号密码由 Windows 凭据管理器加密保存，本地配置文件仅记录服务器与映射参数，不存储明文密码；请以普通用户身份运行，确保盘符与资源管理器处于同一会话。": "Credentials are encrypted by Windows Credential Manager. Local configuration stores server and mapping parameters only. Run as a normal user so drives appear in the same Explorer session.",
@@ -265,6 +362,25 @@ const EN: Record<string, string> = {
   "未找到已保存的密码，请编辑服务器重新保存": "No saved password found. Edit the server to save it again."
 };
 
+const ERROR_PREFIXES: Record<string, string> = {
+  "读取 Windows 凭据失败：": "Cannot read Windows credentials",
+  "无法读取 Windows 启动项：": "Cannot read Windows startup entries",
+  "无法读取 WebDAVDrive3 启动项：": "Cannot read the WebDAV Drive startup entry",
+  "读取当前开机启动项失败：": "Cannot read the current startup entry",
+  "更新开机启动项失败：": "Cannot update the startup entry",
+  "同步开机启动项失败：": "Cannot sync the startup entry",
+  "保存设置失败：": "Cannot save settings",
+  "无法创建后台连接线程：": "Cannot start a connection worker",
+  "无法创建后台批量线程：": "Cannot start a batch worker",
+  "WebClient 检查：": "WebClient check",
+  "WebClient 启动未完成：": "WebClient did not start",
+  "无法访问服务管理器：": "Cannot access Service Manager",
+  "无法检查 WebClient 服务：": "Cannot inspect WebClient",
+  "无法读取 WebClient 状态：": "Cannot read WebClient status",
+  "无法访问 WebClient 服务，": "Cannot access WebClient",
+  "WebView2 缓存清理失败：": "WebView2 cleanup failed",
+};
+
 function readLanguage(): Language {
   try {
     return localStorage.getItem(STORAGE_KEY) === "zh-CN" ? "zh-CN" : "en";
@@ -292,7 +408,41 @@ export function setLanguage(next: Language) {
 export function t(text: string): string {
   if (language.value !== "en") return text;
   if (Object.hasOwn(EN, text)) return EN[text];
+  for (const [prefix, label] of Object.entries(ERROR_PREFIXES)) {
+    if (text.startsWith(prefix)) {
+      const detail = text.slice(prefix.length);
+      return label + " · " + t(detail);
+    }
+  }
+  const osError = text.match(/\(os error (\d+)\)$/);
+  if (osError && /\p{Script=Han}/u.test(text) && !text.includes("；且")) {
+    return "Windows error " + osError[1];
+  }
   return text
+    .replace(/^([A-Z]: .+) · 已开启自动连接$/, "$1 · Auto-connect enabled")
+    .replace(/^([A-Z]: .+) · 已关闭自动连接$/, "$1 · Auto-connect disabled")
+    .replace(/^请先断开 ([A-Z]):（(.+)）后再修改服务器登录凭据或该目录映射$/, "Disconnect $1: ($2) before changing credentials or this mapping.")
+    .replace(/^请先断开 ([A-Z]):（(.+)）后再删除服务器$/, "Disconnect $1: ($2) before deleting the server.")
+    .replace(/^盘符 ([A-Z]): 已在使用，请选择其他盘符$/, "$1: is in use. Choose a different drive letter.")
+    .replace(/^服务器名称「(.+)」已使用$/, "Server name “$1” is already in use.")
+    .replace(/^([A-Z]): 已分配给「(.+)」$/, "$1: is already assigned to “$2”.")
+    .replace(/^同服务器账号凭据认证失败，已跳过（(.+)）$/, (_, e) => "Skipped after authentication failed on this server · " + t(e))
+    .replace(/^(.+)，旧?凭据清理失败 (.+)$/, (_, msg, e) => t(msg) + ". Credential cleanup failed · " + t(e))
+    .replace(/^(.+)，新凭据回滚失败：(.+)$/, (_, msg, e) => t(msg) + ". Credential rollback failed · " + t(e))
+    .replace(/^(.+)；且开机启动项回滚失败：(.+)$/, (_, msg, e) => t(msg) + ". Startup rollback failed · " + t(e))
+    .replace(/^地址发生重定向（HTTP (\d+)），请检查 HTTPS 或目录前缀$/, "Redirected (HTTP $1). Check HTTPS and the folder prefix.")
+    .replace(/^浏览目录失败（HTTP (\d+)）$/, "Could not browse folders (HTTP $1).")
+    .replace(/^无法读取路径属性（(.+)）：(.+)$/, (_, path, e) => "Cannot read attributes for " + path + " · " + t(e))
+    .replace(/^无法访问目录（(.+)）：(.+)$/, (_, path, e) => "Cannot access " + path + " · " + t(e))
+    .replace(/^已清理部分 WebView2 磁盘缓存（文件数较多，释放约 ([\d.]+) MB，可再次清理）$/, "Freed about $1 MB of WebView2 cache. Run cleanup again to continue.")
+    .replace(/^已清理部分 WebView2 磁盘缓存（释放约 ([\d.]+) MB，仍有 (\d+) 项占用或读取受限）$/, "Freed about $1 MB of WebView2 cache. $2 items were busy or inaccessible.")
+    .replace(/^已清理部分 WebView2 磁盘缓存（释放约 ([\d.]+) MB，仍有残留缓存待下次清理）$/, "Freed about $1 MB of WebView2 cache. Some files remain.")
+    .replace(/^已清理 WebView2 磁盘缓存（释放约 ([\d.]+) MB）$/, "Cleared WebView2 cache and freed about $1 MB.")
+    .replace(/^已执行 WebView2 磁盘缓存清理，但无法复核剩余大小（(.+)）$/, (_, e) => "Cannot verify remaining cache size after cleanup · " + t(e))
+    .replace(/^已自动从 3\.1\.x 配置合并迁移 (\d+) 台服务器（共 (\d+) 个盘符映射，旧版配置与凭据已保留备份）/, "Migrated $1 servers and $2 mappings from 3.1.x. Previous settings and credentials were retained.")
+    .replace(/；注意：「(.+?)」下旧连接保存了不同密码，请在编辑服务器时重新填写统一密码/, " Conflicting passwords for “$1”. Enter a single password in the server editor.")
+    .replace(/；注意：「(.+?)」的旧凭据读取受限，请在编辑服务器时重新填写密码/, " Cannot read credentials for “$1”. Re-enter the password.")
+    .replace(/；另有 (\d+) 台未找到旧凭据，连接前请在编辑服务器时重新填写密码$/, " Missing credentials for $1 servers. Re-enter the passwords before connecting.")
     .replace(/^服务器「(.+)」配置已更新$/, "Updated server “$1”")
     .replace(/^已添加服务器「(.+)」（(\d+) 个盘符映射）$/, "Added server “$1” · $2 mapped")
     .replace(/^已删除服务器「(.+)」$/, "Deleted server “$1”")

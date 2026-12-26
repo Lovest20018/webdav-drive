@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { version, license } from "../../package.json";
 import { t, language, setLanguage } from "../composables/useI18n";
 import { computed } from "vue";
 import {
@@ -476,11 +477,11 @@ function formatBytes(bytes: number): string {
             <div class="setting-meta">
               <div class="inline-title">
                 <strong>WebDAV Drive</strong>
-                <span class="meta-chip">v{{ diag?.version || "3.2.0" }}</span>
-                <span class="meta-chip">MIT License</span>
+                <span class="meta-chip">v{{ diag?.version || version }}</span>
+                <span class="meta-chip">{{ license }}</span>
               </div>
               <small>
-                {{ t("轻量级 Windows WebDAV 网络驱动器客户端，采用 Rust 原生托盘后台 + 按需启动的 Tauri 2 / Vue 3 管理界面，基于 MIT 协议开源。") }}
+                {{ t("轻量级 Windows WebDAV 网络驱动器客户端，采用 Rust 原生托盘后台 + 按需启动的 Tauri 2 / Vue 3 管理界面，基于 GPL-3.0-only 协议开源。") }}
               </small>
             </div>
           </div>

@@ -1,8 +1,9 @@
 # Run in a separate PowerShell process after build.ps1.
 $ErrorActionPreference='Stop'
 if (Get-Process webdav-agent,webdav-ui -ErrorAction SilentlyContinue) {throw 'Close Drive 3 before this isolated test'}
-$dir=Join-Path ([IO.Path]::GetTempPath()) "WebDAVDrive-320-$([guid]::NewGuid())"
-Expand-Archive "$PSScriptRoot/../release/WebDAVDrive-3.2.0-x64.zip" $dir
+$version=(Get-Content "$PSScriptRoot/../package.json" -Raw | ConvertFrom-Json).version
+$dir=Join-Path ([IO.Path]::GetTempPath()) "WebDAVDrive-$version-$([guid]::NewGuid())"
+Expand-Archive "$PSScriptRoot/../release/WebDAVDrive-$version-x64.zip" $dir
 $agent=Join-Path $dir webdav-agent.exe
 $ui=Join-Path $dir webdav-ui.exe
 foreach ($name in 'webdav-agent.exe','webdav-ui.exe') {

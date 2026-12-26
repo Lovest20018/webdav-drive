@@ -647,6 +647,20 @@ fn letter(p: &ResolvedMount) -> Vec<u16> {
 pub fn used() -> u32 {
     unsafe { GetLogicalDrives() }
 }
+// The Windows host and WebClient marker ignore case. WebDAV path segments do not.
+fn same_target(actual: &str, expected: &str) -> bool {
+    let mut a = actual.trim_end_matches('\\').split('\\');
+    let mut b = expected.trim_end_matches('\\').split('\\');
+    // UNC has two leading separators, followed by the host and DavWWWRoot.
+    for _ in 0..4 {
+        match (a.next(), b.next()) {
+            (Some(x), Some(y)) if x.eq_ignore_ascii_case(y) => {}
+            _ => return false,
+        }
+    }
+    a.eq(b)
+}
+
 pub fn state(p: &ResolvedMount) -> Res<&'static str> {
     let expected = p.target()?;
     let local = letter(p);
@@ -666,10 +680,7 @@ pub fn state(p: &ResolvedMount) -> Res<&'static str> {
             let remote = String::from_utf16_lossy(
                 &buf[..buf.iter().position(|b| *b == 0).unwrap_or(buf.len())],
             );
-            if !remote
-                .trim_end_matches('\\')
-                .eq_ignore_ascii_case(&expected)
-            {
+            if !same_target(&remote, &expected) {
                 return Ok("occupied");
             }
             Ok(if result == 0 { "online" } else { "stale" })
@@ -1508,11 +1519,7 @@ fn parse_propfind_folders(
         if bad || segs.len() < base_parts.len() {
             continue;
         }
-        if !base_parts
-            .iter()
-            .zip(segs.iter())
-            .all(|(a, b)| a.eq_ignore_ascii_case(b))
-        {
+        if !segs.starts_with(&base_parts) {
             continue;
         }
         let rel = &segs[base_parts.len()..];
@@ -1520,19 +1527,14 @@ fn parse_propfind_folders(
         if rel.len() != browse_parts.len() + 1 {
             continue;
         }
-        if !browse_parts
-            .iter()
-            .zip(rel.iter())
-            .all(|(a, b)| a.eq_ignore_ascii_case(b))
-        {
+        if !rel.starts_with(&browse_parts) {
             continue;
         }
         let rel_path = format!("/{}", rel.join("/"));
         let Ok(clean_path) = normalize_mount_path(&rel_path) else {
             continue;
         };
-        let key = clean_path.to_lowercase();
-        if !seen.insert(key) {
+        if !seen.insert(clean_path.clone()) {
             continue;
         }
         if folders.len() >= 500 {
@@ -1788,6 +1790,25 @@ pub fn browse_folders(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn webdav_paths_preserve_case_and_reject_other_parents() {
+        let mut xml = String::from(r#"<D:multistatus xmlns:D="DAV:">"#);
+        for path in ["dav/A/Design", "dav/A/design", "dav/A/Design", "DAV/A/x", "dav/a/y"] {
+            xml.push_str(&format!(
+                "<D:response><D:href>/{path}/</D:href><D:propstat><D:prop>\
+                 <D:resourcetype><D:collection/></D:resourcetype></D:prop>\
+                 <D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>"
+            ));
+        }
+        xml.push_str("</D:multistatus>");
+        let (folders, _) = parse_propfind_folders(&xml, "https://host/dav", "/A").unwrap();
+        let paths: Vec<_> = folders.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(paths, ["/A/Design", "/A/design"]);
+        let target = r"\\host@SSL\DavWWWRoot\dav\Design";
+        assert!(same_target(r"\\HOST@ssl\DavWWWRoot\dav\Design\", target));
+        assert!(!same_target(r"\\HOST@ssl\DavWWWRoot\dav\design", target));
+    }
+
     #[test]
     fn local_probe_uses_shared_directory() {
         use std::{

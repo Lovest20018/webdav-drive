@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { version } from "../package.json";
 import { t, language } from "./composables/useI18n";
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { invoke } from "@tauri-apps/api/core";
@@ -313,12 +314,36 @@ function tell(msg: string, kind: "ok" | "error" = "ok") {
 const call = (op: string, data: object = {}) =>
   invoke<any>("request", { payload: { op, ...data } });
 
-let loading = false;
-async function refresh(manual = false) {
-  if (loading) return;
-  loading = true;
+let refreshing: Promise<void> | undefined;
+let refreshQueued = false;
+let manualQueued = false;
+
+function refresh(manual = false): Promise<void> {
+  refreshQueued = true;
+  manualQueued ||= manual;
+  return (refreshing ??= drainRefreshes());
+}
+
+async function drainRefreshes() {
+  try {
+    while (refreshQueued) {
+      const manual = manualQueued;
+      refreshQueued = manualQueued = false;
+      await refreshOnce(manual);
+    }
+  } finally {
+    refreshing = undefined;
+  }
+}
+
+async function refreshOnce(manual: boolean) {
   try {
     const v = await call("list", { logs: page.value === "logs" });
+    if (refreshQueued) {
+      // A save or navigation may have invalidated this snapshot.
+      manualQueued ||= manual;
+      return;
+    }
     servers.value = v.servers || [];
     used.value = v.used || 0;
     logs.value = v.logs || [];
@@ -332,9 +357,7 @@ async function refresh(manual = false) {
       tell("已刷新盘符状态");
     }
   } catch (e) {
-    fault.value = String(e);
-  } finally {
-    loading = false;
+    if (!refreshQueued) fault.value = String(e);
   }
 }
 
@@ -370,7 +393,8 @@ onMounted(() => {
       !drawerOpen.value &&
       !confirmOpen.value &&
       !pending.value &&
-      page.value !== "settings"
+      page.value !== "settings" &&
+      !refreshing
     ) {
       refresh();
     }
@@ -499,19 +523,15 @@ function normalizePathDisplay(p: string): string {
   return clean.startsWith("/") ? clean : `/${clean}`;
 }
 
-function normalizePathKey(p: string): string {
-  return normalizePathDisplay(p).toLowerCase();
-}
-
 function isFolderMapped(path: string): boolean {
-  const key = normalizePathKey(path);
-  return draftServer.value.mounts.some((m) => normalizePathKey(m.path) === key);
+  const key = normalizePathDisplay(path);
+  return draftServer.value.mounts.some((m) => normalizePathDisplay(m.path) === key);
 }
 
 function toggleBrowseFolder(folder: FolderItem) {
-  const key = normalizePathKey(folder.path);
+  const key = normalizePathDisplay(folder.path);
   const existingIdx = draftServer.value.mounts.findIndex(
-    (m) => normalizePathKey(m.path) === key,
+    (m) => normalizePathDisplay(m.path) === key,
   );
   if (existingIdx >= 0) {
     const existing = draftServer.value.mounts[existingIdx];
@@ -558,9 +578,8 @@ const browseQuickPaths = computed(() => {
     const display = normalizePathDisplay(m.path);
     if (display !== "/") {
       const parent = parentPath(display);
-      const key = parent.toLowerCase();
-      if (parent !== "/" && !seen.has(key)) {
-        seen.add(key);
+      if (parent !== "/" && !seen.has(parent)) {
+        seen.add(parent);
         out.push(parent);
       }
     }
@@ -849,7 +868,7 @@ function connectServer(s: ServerGroup) {
       :fault="fault"
       :online-count="onlineCount"
       :total-count="allMounts.length"
-      :version="diag?.version || '3.2.0'"
+      :version="diag?.version || version"
       :theme-mode="themeMode"
       @navigate="switchPage"
       @cycle-theme="cycleThemeMode"

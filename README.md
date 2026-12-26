@@ -8,8 +8,8 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0f766e?style=flat-square)](https://github.com/Lovest20018/webdav-drive)
 [![Stack](https://img.shields.io/badge/Built%20with-Rust%20%2B%20Tauri%202%20%2B%20Vue%203-14b8a6?style=flat-square)](https://github.com/Lovest20018/webdav-drive)
-[![Version](https://img.shields.io/badge/Version-3.2.0-2563eb?style=flat-square)](https://github.com/Lovest20018/webdav-drive/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-059669?style=flat-square)](LICENSE)
+[![Version](https://img.shields.io/badge/Version-3.2.1-2563eb?style=flat-square)](https://github.com/Lovest20018/webdav-drive/releases)
+[![License: GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-059669?style=flat-square)](LICENSE)
 
 [简体中文](README.zh-CN.md)
 
@@ -73,7 +73,9 @@ Install Node.js 22+, Rust stable with the MSVC toolchain, Visual Studio C++ Buil
 pwsh -NoProfile -File build.ps1
 ```
 
-The command builds the Vue frontend, runs Playwright UI tests, runs the Rust release tests, and creates `release/WebDAVDrive-3.2.0-x64-Setup.exe` and `release/WebDAVDrive-3.2.0-x64.zip`.
+For a new release, change `version` in `package.json` and run `npm run sync-version`. The packaging script also synchronizes versions and writes `release/SHA256SUMS.txt`.
+
+The command builds the Vue frontend, runs Playwright UI tests, runs the Rust release tests, and creates `release/WebDAVDrive-3.2.1-x64-Setup.exe` and `release/WebDAVDrive-3.2.1-x64.zip`.
 
 ## Data and privacy
 
@@ -84,4 +86,4 @@ The command builds the Vue frontend, runs Playwright UI tests, runs the Rust rel
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Copyright © 2026 Lovest20018. Starting with v3.2.1, WebDAV Drive is licensed under the [GNU General Public License version 3 only](LICENSE) (`GPL-3.0-only`). [v3.2.0](https://github.com/Lovest20018/webdav-drive/releases/tag/v3.2.0) remains available under MIT.

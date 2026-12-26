@@ -364,7 +364,11 @@ impl Manager {
     }
 
     pub fn log(&mut self, msg: String) {
-        self.logs.push_front(json!({"time":stamp(),"message":msg}));
+        self.push_log(json!({"time":stamp(),"message":msg}));
+    }
+
+    fn push_log(&mut self, entry: Value) {
+        self.logs.push_front(entry);
         let limit = self.settings.log_limit.max(50);
         self.logs.truncate(limit);
     }
@@ -1068,6 +1072,48 @@ impl Manager {
             .any(|q| self.busy.contains(&q.drive) && q.endpoint().as_ref() == Some(target))
     }
 
+    fn prepare_drive(&mut self, drive: &str, down: bool, automatic: bool) {
+        // busy prevents recovery while disconnecting. Preserve pause and
+        // retry state on failure, shutdown, or a skipped batch item.
+        if !down {
+            if !automatic {
+                self.reset(drive);
+            }
+            self.errors.remove(drive);
+        }
+        self.busy.insert(drive.to_owned());
+    }
+
+    fn finish_operation(&mut self, mount: &ResolvedMount, down: bool, result: &Res<()>) {
+        let drive = &mount.drive;
+        let event = match result {
+            Ok(()) => {
+                self.reset(drive);
+                if down {
+                    self.paused.insert(drive.clone());
+                    "disconnected"
+                } else {
+                    "connected"
+                }
+            }
+            Err(error) => {
+                if !down && mount.auto {
+                    self.failed(drive, error);
+                }
+                self.errors.insert(drive.clone(), error.clone());
+                if down {
+                    "disconnectFailed"
+                } else {
+                    "connectFailed"
+                }
+            }
+        };
+        self.push_log(json!({
+            "time": stamp(), "event": event, "drive": drive,
+            "name": mount.name, "error": result.as_ref().err(),
+        }));
+    }
+
     fn schedule(
         &mut self,
         this: &Shared,
@@ -1114,19 +1160,7 @@ impl Manager {
             self.retry.get(&d).copied(),
             self.errors.get(&d).cloned(),
         );
-        if !automatic {
-            self.reset(&d);
-        }
-        if down {
-            self.paused.insert(d.clone());
-        } else {
-            self.paused.remove(&d);
-        }
-        if !automatic {
-            self.retry.remove(&d);
-        }
-        self.errors.remove(&d);
-        self.busy.insert(d.clone());
+        self.prepare_drive(&d, down, automatic);
         self.active_workers += 1;
         let owner = this.clone();
         let d_move = d.clone();
@@ -1174,26 +1208,15 @@ impl Manager {
 
             {
                 let mut m = lock(&owner);
-                let label = if down { "断开" } else { "连接" };
-                match result {
-                    Ok(()) => {
-                        m.retry.remove(&d_move);
-                        m.log(format!("{}: {} · 已{label}", d_move, p.name));
-                    }
-                    Err(e) => {
-                        if !down && p.auto {
-                            m.failed(&d_move, &e);
+                m.finish_operation(&p, down, &result);
+                if result.is_err() {
+                    // Re-verify identity before blocking siblings.
+                    for sib in offline_siblings {
+                        if !m.busy.contains(&sib.drive)
+                            && m.find_mount(&sib.drive).as_ref() == Some(&sib)
+                        {
+                            m.blocked.insert(sib.drive);
                         }
-                        // Re-verify server/cred_key/mount identity & !busy before blocking siblings.
-                        for sib in offline_siblings {
-                            if !m.busy.contains(&sib.drive)
-                                && m.find_mount(&sib.drive).as_ref() == Some(&sib)
-                            {
-                                m.blocked.insert(sib.drive);
-                            }
-                        }
-                        m.errors.insert(d_move.clone(), e.clone());
-                        m.log(format!("{}: {} · {label}失败 {e}", d_move, p.name));
                     }
                 }
                 guard.finish_drive(&mut m, &d_move);
@@ -1295,13 +1318,7 @@ impl Manager {
             .collect();
         let mut tracked_drives = Vec::with_capacity(mounts.len());
         for rm in &mounts {
-            self.reset(&rm.drive);
-            if down {
-                self.paused.insert(rm.drive.clone());
-            } else {
-                self.paused.remove(&rm.drive);
-            }
-            self.busy.insert(rm.drive.clone());
+            self.prepare_drive(&rm.drive, down, false);
             tracked_drives.push(rm.drive.clone());
         }
         self.active_workers += 1;
@@ -1346,21 +1363,10 @@ impl Manager {
                     connect(&rm, &pass)
                 };
                 let mut m = lock(&owner);
-                let label = if down { "断开" } else { "连接" };
-                match result {
-                    Ok(()) => {
-                        m.retry.remove(&d);
-                        m.log(format!("{}: {} · 已{label}", d, rm.name));
-                    }
-                    Err(e) => {
-                        if !down && rm.auto {
-                            m.failed(&d, &e);
-                        }
-                        m.errors.insert(d.clone(), e.clone());
-                        m.log(format!("{}: {} · {label}失败 {e}", d, rm.name));
-                        if !down && shared_cred_error(&e) {
-                            abort_auth = Some(e);
-                        }
+                m.finish_operation(&rm, down, &result);
+                if let Err(e) = result {
+                    if !down && shared_cred_error(&e) {
+                        abort_auth = Some(e);
                     }
                 }
                 guard.finish_drive(&mut m, &d);
@@ -2235,6 +2241,30 @@ mod tests {
         assert!(!shared_cred_error("access denied (os error 5)"));
         assert!(!shared_cred_error("session conflict (os error 1219)"));
         assert!(!shared_cred_error("network down (os error 1222)"));
+    }
+
+    #[test]
+    fn disconnect_only_pauses_successful_drives() {
+        let mut m = Manager::default();
+        let mounts = demo_server().resolved_mounts();
+        let (z, y) = (&mounts[0], &mounts[1]);
+        let retry = (2, Instant::now());
+        m.retry.insert(z.drive.clone(), retry);
+        for mount in &mounts {
+            m.prepare_drive(&mount.drive, true, false);
+            assert!(m.busy.contains(&mount.drive));
+            assert!(!m.suspended(&mount.drive));
+        }
+        m.finish_operation(z, true, &Err("in use".into()));
+        m.finish_operation(y, true, &Ok(()));
+        assert!(!m.suspended(&z.drive));
+        assert_eq!(m.retry[&z.drive], retry);
+        assert!(m.paused.contains(&y.drive));
+        assert_eq!(m.logs[1]["event"], "disconnectFailed");
+        assert_eq!(m.logs[0]["event"], "disconnected");
+        m.prepare_drive(&y.drive, true, false);
+        m.finish_operation(y, true, &Err("in use".into()));
+        assert!(m.paused.contains(&y.drive));
     }
 
     #[test]

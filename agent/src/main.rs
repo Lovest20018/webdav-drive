@@ -97,6 +97,49 @@ unsafe extern "system" fn close_ui(h: HWND, pid: LPARAM) -> i32 {
     }
     1
 }
+// Bound each kind of slow Windows/network call separately. A stuck browse
+// must leave capacity for status checks. Mutations are never queued or replayed.
+static WRITES: AtomicU32 = AtomicU32::new(0);
+struct RequestSlot(&'static AtomicU32);
+
+impl RequestSlot {
+    fn acquire(op: &str) -> Option<Self> {
+        static LIST: AtomicU32 = AtomicU32::new(0);
+        static DIAGNOSTICS: AtomicU32 = AtomicU32::new(0);
+        static NETWORK: AtomicU32 = AtomicU32::new(0);
+        let (counter, limit) = match op {
+            "list" => (&LIST, 2),
+            "diagnostics" => (&DIAGNOSTICS, 2),
+            "browse" | "probe" => (&NETWORK, 3),
+            _ => (&WRITES, 1),
+        };
+        counter
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| {
+                (n < limit).then_some(n + 1)
+            })
+            .ok()
+            .map(|_| Self(counter))
+    }
+}
+
+impl Drop for RequestSlot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn slow_requests_are_bounded_and_writes_exclusive() {
+    let _a = RequestSlot::acquire("list").unwrap();
+    let _b = RequestSlot::acquire("list").unwrap();
+    assert!(RequestSlot::acquire("list").is_none());
+    let write = RequestSlot::acquire("save_server").unwrap();
+    assert!(RequestSlot::acquire("disconnect").is_none());
+    assert!(RequestSlot::acquire("diagnostics").is_some());
+    drop(write);
+    assert!(RequestSlot::acquire("disconnect").is_some());
+}
+
 fn show() {
     if CLOSING.load(Ordering::SeqCst) {
         return;
@@ -134,7 +177,11 @@ fn show() {
     };
     ui.pid = child.id();
     drop(ui);
-    let mut writer = child.stdin.take().unwrap();
+    let writer = std::sync::Arc::new(Mutex::new(child.stdin.take().unwrap()));
+    let send = move |result: serde_json::Value| {
+        let mut out = writer.lock().unwrap();
+        writeln!(out, "{result}").and_then(|_| out.flush()).is_ok()
+    };
     let reader = BufReader::new(child.stdout.take().unwrap());
     let owner_exit = owner.clone();
     thread::spawn(move || {
@@ -193,57 +240,51 @@ fn show() {
                 serde_json::from_str::<serde_json::Value>(line.trim_end())
             };
             let Ok(v) = parsed else {
-                if writeln!(writer, "{}", json!({"error":"请求格式无效"}))
-                    .and_then(|_| writer.flush())
-                    .is_err()
-                {
+                continue;
+            };
+            let id = v["requestId"].as_u64();
+            let op = v["op"].as_str().unwrap_or_default();
+            let Some(slot) = RequestSlot::acquire(op) else {
+                if !send(json!({"requestId":id,"error":"后台忙，请稍后重试"})) {
                     break;
                 }
                 continue;
             };
-            let id = v["requestId"].as_u64();
-            if CLOSING.load(Ordering::SeqCst) {
-                if writeln!(
-                    writer,
-                    "{}",
-                    json!({"requestId": id, "error": "后台正在退出，请稍候"})
-                )
-                .and_then(|_| writer.flush())
-                .is_err()
-                {
-                    break;
-                }
-                continue;
-            }
             let update = matches!(
-                v["op"].as_str(),
-                Some(
-                    "save_server"
-                        | "delete_server"
-                        | "delete_mount"
-                        | "connect"
-                        | "disconnect"
-                        | "connect_server"
-                        | "disconnect_server"
-                        | "cleanup"
-                        | "save_settings"
-                        | "sync_startup"
-                        | "toggle_auto"
-                )
+                op,
+                "save_server"
+                    | "delete_server"
+                    | "delete_mount"
+                    | "connect"
+                    | "disconnect"
+                    | "connect_server"
+                    | "disconnect_server"
+                    | "cleanup"
+                    | "save_settings"
+                    | "sync_startup"
+                    | "toggle_auto"
             );
-            let mut result = handle(&owner, v).unwrap_or_else(|e| json!({"error":e}));
-            result["requestId"] = json!(id);
-            if update {
-                signal(Wake::Update)
-            }
-            if writeln!(writer, "{result}")
-                .and_then(|_| writer.flush())
-                .is_err()
+            let shared = owner.clone();
+            let respond = send.clone();
+            let worker = thread::Builder::new().spawn(move || {
+                let mut result = if CLOSING.load(Ordering::SeqCst) {
+                    json!({"error":"后台正在退出，请稍候"})
+                } else {
+                    let result = handle(&shared, v).unwrap_or_else(|e| json!({"error":e}));
+                    if update {
+                        signal(Wake::Update);
+                    }
+                    result
+                };
+                result["requestId"] = json!(id);
+                drop(slot);
+                respond(result);
+            });
+            if worker.is_err() && !send(json!({"requestId":id,"error":"后台忙，请稍后重试"}))
             {
                 break;
             }
         }
-        drop(writer);
     });
 }
 struct TrayIconState {
@@ -413,6 +454,7 @@ unsafe extern "system" fn window(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRE
                 EnumWindows(Some(close_ui), pid as isize);
             }
             if pid == 0
+                && WRITES.load(Ordering::SeqCst) == 0
                 && !is_cache_cleaning()
                 && OWNER
                     .get()

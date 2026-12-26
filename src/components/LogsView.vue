@@ -11,7 +11,23 @@ const props = defineProps<{
 
 const copied = ref(false);
 
-function classifyLog(msg: string): "ok" | "error" | "warn" | "info" {
+const driveEvents = {
+  connected: ["已连接", "Connected"],
+  disconnected: ["已断开", "Disconnected"],
+  connectFailed: ["连接失败", "Connection failed"],
+  disconnectFailed: ["断开失败", "Disconnect failed"],
+};
+
+function formatLog(entry: LogEntry) {
+  if (!entry.event) return t(entry.message);
+  const action = driveEvents[entry.event][language.value === "en" ? 1 : 0];
+  const detail = entry.error ? " · " + t(entry.error) : "";
+  return `${entry.drive}: ${entry.name} · ${action}${detail}`;
+}
+
+function classifyLog(entry: LogEntry): "ok" | "error" | "warn" | "info" {
+  if (entry.event) return entry.error ? "error" : entry.event === "connected" ? "ok" : "warn";
+  const msg = entry.message;
   if (/失败|错误|异常|拒绝|超时|无法|中断/.test(msg)) return "error";
   if (/暂停|占用|断线|清理|重试|断开/.test(msg)) return "warn";
   if (/已连接|成功|恢复|完成|已启动|已保存/.test(msg)) return "ok";
@@ -25,7 +41,7 @@ function formatTime(ts: number): string {
 async function copyAll() {
   if (!props.logs.length) return;
   const text = props.logs
-    .map((l) => `[${formatTime(l.time)}] ${t(l.message)}`)
+    .map((l) => `[${formatTime(l.time)}] ${formatLog(l)}`)
     .join("\n");
   try {
     await navigator.clipboard.writeText(text);
@@ -62,9 +78,9 @@ async function copyAll() {
           :key="`${l.time}-${i}`"
           class="log-row"
         >
-          <i class="log-dot" :class="classifyLog(l.message)"></i>
+          <i class="log-dot" :class="classifyLog(l)"></i>
           <time class="log-time">{{ formatTime(l.time) }}</time>
-          <span class="log-msg">{{ t(l.message) }}</span>
+          <span class="log-msg">{{ formatLog(l) }}</span>
         </div>
       </template>
       <div v-else class="empty-inline">

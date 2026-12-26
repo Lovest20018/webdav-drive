@@ -1,9 +1,11 @@
 {
   "name": "webdav-drive",
-  "version": "3.2.0",
-  "license": "MIT",
+  "version": "3.2.1",
+  "license": "GPL-3.0-only",
   "description": "",
   "scripts": {
+    "sync-version": "node scripts/version.mjs",
+    "prebuild": "node scripts/version.mjs --check",
     "test": "node tests/ui.mjs",
     "build": "vue-tsc --noEmit && vite build",
     "dev": "vite"

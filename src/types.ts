@@ -50,10 +50,15 @@ export type FolderItem = {
   path: string;
 };
 
-export type LogEntry = {
-  time: number;
-  message: string;
-};
+export type LogEntry = { time: number } & (
+  | { event?: undefined; message: string }
+  | {
+      event: "connected" | "disconnected" | "connectFailed" | "disconnectFailed";
+      drive: string;
+      name: string;
+      error?: string | null;
+    }
+);
 
 export type AppSettings = {
   autostart: boolean;

@@ -1,3 +1,4 @@
+import pkg from "../package.json" with { type: "json" };
 import { chromium } from "@playwright/test";
 import { preview } from "vite";
 import assert from "node:assert/strict";
@@ -14,10 +15,14 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  await page.addInitScript(() => {
+  await page.addInitScript((version) => {
     let servers = [];
     let nextId = 1;
-    let logs = [{ time: 1735084800000, message: "模拟活动记录" }];
+    let logs = [
+      { time: 1735084800000, message: "模拟活动记录" },
+      { time: 1735084800001, event: "disconnectFailed", drive: "Z", name: "设置", error: "驱动器正在使用，请关闭相关文件和窗口后重试" },
+      { time: 1735084800002, message: "Z: 设置 · 已开启自动连接" },
+    ];
     let settings = {
       autostart: false,
       startMinimized: true,
@@ -48,7 +53,7 @@ try {
       cacheTruncated: false,
       cacheReason: "",
       pendingCacheClear: false,
-      version: "3.2.0",
+      version,
       projectUrl: "https://github.com/Lovest20018/webdav-drive",
     };
     let failDiagOnce = false;
@@ -129,6 +134,7 @@ try {
               { name: "设计资料库", path: "/design" },
               { name: "团队共享", path: "/team" },
               { name: "个人云盘", path: "/home" },
+              { name: "Design", path: "/Design" },
             ],
             "/design": [{ name: "素材库", path: "/design/assets" }],
           };
@@ -290,14 +296,19 @@ try {
         };
       },
     };
-  });
+  }, pkg.version);
 
   await page.goto(server.resolvedUrls.local[0]);
   const heading = (name) => page.getByRole("heading", { name, exact: true }).waitFor();
   const chooseLanguage = (name) => page.getByRole("radio", { name, exact: true }).click();
   await heading("Connect your first WebDAV server");
+  await page.getByRole("button", {name: "Activity Log", exact: true}).click();
+  await page.getByText("Z: 设置 · Disconnect failed · Drive in use.", {exact: false}).waitFor();
+  await page.getByText("Z: 设置 · Auto-connect enabled", {exact: true}).waitFor();
   await page.getByRole("button", {name: "Settings", exact: true}).click();
   await heading("Appearance and theme");
+  await page.getByText(pkg.license, {exact: true}).waitFor();
+  await page.getByText("v" + pkg.version, {exact: true}).first().waitFor();
   await page.getByText("1 min (recommended)", {exact: true}).waitFor();
   assert.doesNotMatch((await page.locator("main").innerText()).replace("简体中文", ""), /\p{Script=Han}/u);
   await chooseLanguage("简体中文");
@@ -311,6 +322,11 @@ try {
   await page.reload();
   await heading("My Drives");
   assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  // Hold the pre-save snapshot. The successful save must request a fresh list
+  // without waiting for the periodic timer.
+  await page.evaluate(() => window.armHoldList());
+  await page.getByRole("button", { name: "Refresh status", exact: true }).click();
+  await page.evaluate(() => window.waitListIntercepted());
   await page.getByRole("button", { name: "Add server", exact: true }).first().click();
   await page.getByLabel("Server name").fill("设置");
   await page.getByLabel("WebDAV root URL").fill("https://files.example.com/dav");
@@ -318,8 +334,17 @@ try {
   await page.getByPlaceholder("Enter server password").fill("example");
   await page.getByRole("button", { name: "Browse folders" }).click();
   await page.locator(".browser-item").first().locator("input").check();
+  const upper = page.locator(".browser-item").last().locator("input");
+  assert.equal(await upper.isChecked(), false);
+  await upper.check();
+  assert.equal(await page.locator(".mount-row").count(), 2);
+  assert.equal(await page.locator(".browser-item").first().locator("input").isChecked(), true);
+  await upper.uncheck();
+  assert.equal(await page.locator(".mount-row").count(), 1);
   await page.getByRole("button", { name: "Save server" }).click();
-  await page.locator(".server-title-row strong").filter({hasText: /^设置$/}).waitFor();
+  await page.getByLabel("Server name").waitFor({ state: "hidden" });
+  await page.evaluate(() => window.releaseHeldList());
+  await page.locator(".server-title-row strong").filter({hasText: /^设置$/}).waitFor({timeout: 1500});
   await page.getByRole("button", { name: "Settings", exact: true }).first().click();
   await chooseLanguage("简体中文");
   await page.reload();
@@ -433,7 +458,12 @@ try {
   await page.evaluate(() => window.waitListIntercepted());
   await page.getByRole("switch", { name: "自动连接总开关" }).click();
   await page.getByText("自动(总关)").waitFor();
+  const heldCount = await page.evaluate(() => window.getListCount());
+  await click("刷新状态");
+  await click("刷新状态");
   await page.evaluate(() => window.releaseHeldList());
+  await page.waitForFunction((n) => window.getListCount() > n, heldCount, { timeout: 1500 });
+  assert.equal(await page.evaluate(() => window.getListCount()), heldCount + 1);
   await page.getByText("已刷新盘符状态").waitFor();
   assert.equal(
     await page.getByRole("switch", { name: "自动连接总开关" }).getAttribute("aria-checked"),

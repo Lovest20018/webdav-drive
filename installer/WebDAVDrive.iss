@@ -1,15 +1,15 @@
 [Setup]
 AppId={{A1009E4B-397B-4AF4-AFFE-0093D199AAA7}
 AppName=WebDAV Drive 3
-AppVersion=3.2.0
-VersionInfoVersion=3.2.0.0
+AppVersion={#AppVer}
+VersionInfoVersion={#AppVer}.0
 DefaultDirName={localappdata}\Programs\WebDAVDrive3
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\release
-OutputBaseFilename=WebDAVDrive-3.2.0-x64-Setup
+OutputBaseFilename=WebDAVDrive-{#AppVer}-x64-Setup
 SetupIconFile=..\src-tauri\icons\icon.ico
 UninstallDisplayIcon={app}\webdav-agent.exe
 Compression=lzma2
