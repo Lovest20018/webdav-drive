@@ -3432,7 +3432,7 @@ dependencies = [
 
 [[package]]
 name = "webdav-agent"
-version = "3.2.1"
+version = "3.2.2"
 dependencies = [
  "percent-encoding",
  "serde",
@@ -3446,7 +3446,7 @@ dependencies = [
 
 [[package]]
 name = "webdav-ui"
-version = "3.2.1"
+version = "3.2.2"
 dependencies = [
  "serde_json",
  "tauri",

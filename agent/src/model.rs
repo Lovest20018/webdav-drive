@@ -17,9 +17,48 @@ const PATH_ENCODE_SET: &AsciiSet = &CONTROLS
     .add(b'{')
     .add(b'}');
 
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Language {
+    #[default]
+    #[serde(rename = "system")]
+    System,
+    #[serde(rename = "en")]
+    English,
+    #[serde(rename = "zh-CN")]
+    Chinese,
+}
+
+impl Language {
+    pub fn from_lang_id(id: u16) -> Self {
+        // PRIMARYLANGID covers all Chinese Windows display language variants.
+        if id & 0x03ff == 0x04 {
+            Self::Chinese
+        } else {
+            Self::English
+        }
+    }
+
+    pub fn system() -> Self {
+        Self::from_lang_id(unsafe {
+            windows_sys::Win32::Globalization::GetUserDefaultUILanguage()
+        })
+    }
+
+    pub fn text(self, english: &'static str, chinese: &'static str) -> &'static str {
+        match self {
+            Self::System => Self::system().text(english, chinese),
+            Self::Chinese => chinese,
+            Self::English => english,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppSettings {
+    // None allows the first UI launch to import a pre-existing WebView preference.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub language: Option<Language>,
     pub autostart: bool,
     pub start_minimized: bool,
     pub auto_reconnect: bool,
@@ -31,6 +70,7 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
+            language: None,
             autostart: false,
             start_minimized: true,
             auto_reconnect: true,
@@ -675,6 +715,25 @@ mod tests {
         s.remember = false;
         assert!(s.validate().is_err());
     }
+    #[test]
+    fn language_defaults_to_windows_and_preserves_explicit_choices() {
+        use Language::*;
+        let old: AppSettings = serde_json::from_str(r#"{"autoReconnect":false}"#).unwrap();
+        assert_eq!(old.language, None);
+        assert_eq!(old.language.unwrap_or_default(), System);
+        for id in [0x0804, 0x0404, 0x0c04, 0x1004] {
+            assert_eq!(Language::from_lang_id(id), Chinese);
+        }
+        for id in [0, 0x0409, 0x040c, 0x0411] {
+            assert_eq!(Language::from_lang_id(id), English);
+        }
+        for (code, mode) in [("en", English), ("zh-CN", Chinese), ("system", System)] {
+            let settings: AppSettings = serde_json::from_value(serde_json::json!({"language":code})).unwrap();
+            assert_eq!(settings.language, Some(mode));
+            assert_eq!(serde_json::to_value(settings).unwrap()["language"], code);
+        }
+    }
+
     #[test]
     fn settings_validation_and_backoff() {
         let mut s = AppSettings::default();

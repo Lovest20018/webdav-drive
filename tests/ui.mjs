@@ -23,7 +23,10 @@ try {
       { time: 1735084800001, event: "disconnectFailed", drive: "Z", name: "设置", error: "驱动器正在使用，请关闭相关文件和窗口后重试" },
       { time: 1735084800002, message: "Z: 设置 · 已开启自动连接" },
     ];
+    let systemLanguage = sessionStorage.getItem("mock-system-language") || "en";
+    window.setSystemLanguage = (lang) => { systemLanguage = lang; };
     let settings = {
+      language: sessionStorage.getItem("mock-agent-language") || undefined,
       autostart: false,
       startMinimized: true,
       autoReconnect: true,
@@ -152,6 +155,7 @@ try {
               servers: JSON.parse(JSON.stringify(servers)),
               used: 4,
               logs: [],
+              systemLanguage,
               settings: { ...settings },
               settingsVersion,
             };
@@ -227,6 +231,7 @@ try {
             throw new Error("设置已更新，请刷新后重试");
           }
           settings = { ...settings, ...p.settings };
+          if (settings.language) sessionStorage.setItem("mock-agent-language", settings.language);
           settingsVersion += 1;
           diag.startup.registered = settings.autostart;
           diag.startup.minimized = settings.startMinimized;
@@ -236,6 +241,7 @@ try {
           }
           return {
             message: "设置已保存",
+            systemLanguage,
             settings: { ...settings },
             settingsVersion,
           };
@@ -253,6 +259,7 @@ try {
           }
           return {
             ...JSON.parse(JSON.stringify(diag)),
+            systemLanguage,
             settings: { ...settings },
             settingsVersion,
           };
@@ -291,6 +298,7 @@ try {
           servers: JSON.parse(JSON.stringify(servers)),
           used: 4,
           logs: p.logs ? JSON.parse(JSON.stringify(logs)) : [],
+          systemLanguage,
           settings: { ...settings },
           settingsVersion,
         };
@@ -302,6 +310,23 @@ try {
   const heading = (name) => page.getByRole("heading", { name, exact: true }).waitFor();
   const chooseLanguage = (name) => page.getByRole("radio", { name, exact: true }).click();
   await heading("Connect your first WebDAV server");
+  await page.evaluate(() => sessionStorage.setItem("mock-system-language", "zh-CN"));
+  await page.reload();
+  await heading("连接你的第一台 WebDAV 服务器");
+  await page.evaluate(() => {
+    localStorage.setItem("webdav-drive-language", "en");
+    sessionStorage.removeItem("mock-agent-language");
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.getBackendSettings().language === "en");
+  await heading("Connect your first WebDAV server");
+  await page.evaluate(() => {
+    localStorage.removeItem("webdav-drive-language");
+    sessionStorage.clear();
+  });
+  await page.reload();
+  await heading("Connect your first WebDAV server");
+  console.log("PASS native language default and migration of a saved English preference");
   await page.getByRole("button", {name: "Activity Log", exact: true}).click();
   await page.getByText("Z: 设置 · Disconnect failed · Drive in use.", {exact: false}).waitFor();
   await page.getByText("Z: 设置 · Auto-connect enabled", {exact: true}).waitFor();
@@ -311,7 +336,19 @@ try {
   await page.getByText("v" + pkg.version, {exact: true}).first().waitFor();
   await page.getByText("1 min (recommended)", {exact: true}).waitFor();
   assert.doesNotMatch((await page.locator("main").innerText()).replace("简体中文", ""), /\p{Script=Han}/u);
+  const mode = (value) => page.locator('[data-language="' + value + '"]');
+  assert.equal(await mode("system").getAttribute("aria-checked"), "true");
+  await page.evaluate(() => window.setSystemLanguage("zh-CN"));
+  await page.getByRole("button", { name: "Refresh status", exact: true }).click();
+  await heading("外观与主题");
+  await chooseLanguage("English");
+  await heading("Appearance and theme");
+  assert.equal(await page.evaluate(() => window.getBackendSettings().language), "en");
+  await mode("system").click();
+  await heading("外观与主题");
+  assert.equal(await page.evaluate(() => window.getBackendSettings().language), "system");
   await chooseLanguage("简体中文");
+  await page.waitForFunction(() => window.getBackendSettings().language === "zh-CN");
   await heading("外观与主题");
   assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
   await page.reload();
@@ -347,6 +384,7 @@ try {
   await page.locator(".server-title-row strong").filter({hasText: /^设置$/}).waitFor({timeout: 1500});
   await page.getByRole("button", { name: "Settings", exact: true }).first().click();
   await chooseLanguage("简体中文");
+  await heading("外观与主题");
   await page.reload();
   console.log("PASS English settings, bilingual switching across reloads, original server names");
   await page.getByText("连接你的第一台 WebDAV 服务器").waitFor();
@@ -512,7 +550,7 @@ try {
     await page.evaluate(() => document.documentElement.dataset.theme),
     "light",
   );
-  await page.getByRole("radio", { name: "跟随系统" }).click();
+  await page.getByRole("radio", { name: "跟随系统" }).first().click();
 
   await page.getByRole("combobox", { name: "活动日志保留条数" }).click();
   await page.getByRole("option", { name: "300 条" }).click();

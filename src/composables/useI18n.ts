@@ -1,4 +1,5 @@
 import { ref } from "vue";
+import type { LanguageMode } from "../types";
 
 export type Language = "en" | "zh-CN";
 
@@ -327,7 +328,7 @@ const EN: Record<string, string> = {
   "子目录路径": "Subfolder path",
   "分配盘符": "Drive letter",
   "移除此映射行": "Remove mapping",
-  "选择管理窗口的显示语言": "Choose the language for the management window",
+  "管理窗口和托盘菜单使用同一种语言": "The window and tray menu use the same language",
   "显示语言": "Display language",
   "切换后立即生效。": "Changes take effect immediately.",
   "30 秒": "30 seconds",
@@ -381,26 +382,34 @@ const ERROR_PREFIXES: Record<string, string> = {
   "WebView2 缓存清理失败：": "WebView2 cleanup failed",
 };
 
-function readLanguage(): Language {
+function readLanguage(): LanguageMode {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "zh-CN" ? "zh-CN" : "en";
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === "en" || saved === "zh-CN") return saved;
   } catch {
-    return "en";
+    // The native preference remains available without WebView storage.
   }
+  return "system";
 }
+
+// Used for the first paint and to migrate manual choices from older releases.
+export const initialLanguage = readLanguage();
+let systemLanguage: Language = /^zh(?:-|$)/i.test(navigator.language) ? "zh-CN" : "en";
 
 export function initI18n() {
-  language.value = readLanguage();
-  document.documentElement.lang = language.value;
+  setLanguage(initialLanguage);
 }
 
-export function setLanguage(next: Language) {
-  language.value = next;
-  document.documentElement.lang = next;
+export function setLanguage(mode: LanguageMode, windowsLanguage?: Language) {
+  if (windowsLanguage === "en" || windowsLanguage === "zh-CN") {
+    systemLanguage = windowsLanguage;
+  }
+  language.value = mode === "system" ? systemLanguage : mode;
+  document.documentElement.lang = language.value;
   try {
-    localStorage.setItem(STORAGE_KEY, next);
+    if (mode !== readLanguage()) localStorage.setItem(STORAGE_KEY, mode);
   } catch {
-    // Keep the current window usable when storage is unavailable.
+    // The tray agent persists the choice in settings.json.
   }
 }
 

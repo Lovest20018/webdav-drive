@@ -1060,6 +1060,7 @@ impl Manager {
             "logs": self.logs,
             "settings": self.settings,
             "settingsVersion": self.settings_version,
+            "systemLanguage": Language::system(),
         })
     }
 
@@ -1563,6 +1564,10 @@ pub fn next_delay(owner: &Shared) -> Option<Duration> {
         .min()
 }
 
+pub fn agent_language(owner: &Shared) -> Language {
+    lock(owner).settings.language.unwrap_or_default()
+}
+
 pub fn is_auto_reconnect_enabled(owner: &Shared) -> bool {
     lock(owner).settings.auto_reconnect
 }
@@ -1670,6 +1675,7 @@ pub fn handle(owner: &Shared, mut v: Value) -> Res<Value> {
                 "message": message,
                 "settings": saved,
                 "settingsVersion": version,
+                "systemLanguage": Language::system(),
             }));
         }
         "sync_startup" => Manager::sync_startup(owner, &Windows)?,
@@ -1717,6 +1723,7 @@ pub fn handle(owner: &Shared, mut v: Value) -> Res<Value> {
                 "pendingCacheClear": pending_cache_clear,
                 "settings": settings,
                 "settingsVersion": settings_version,
+                "systemLanguage": Language::system(),
                 "version": env!("CARGO_PKG_VERSION"),
                 "projectUrl": PROJECT_URL,
             }));
@@ -2119,6 +2126,7 @@ mod tests {
         let tmp = settings_file.with_extension("tmp");
         fs::create_dir(&tmp).unwrap();
         let mut next = AppSettings {
+            language: None,
             autostart: true,
             start_minimized: false,
             auto_reconnect: false,

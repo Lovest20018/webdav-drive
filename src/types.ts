@@ -60,7 +60,10 @@ export type LogEntry = { time: number } & (
     }
 );
 
+export type LanguageMode = "system" | "en" | "zh-CN";
+
 export type AppSettings = {
+  language?: LanguageMode;
   autostart: boolean;
   startMinimized: boolean;
   autoReconnect: boolean;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { version, license } from "../../package.json";
-import { t, language, setLanguage } from "../composables/useI18n";
+import { t, language } from "../composables/useI18n";
 import { computed } from "vue";
 import {
   FolderOpen,
@@ -173,7 +173,7 @@ function formatBytes(bytes: number): string {
       <section class="surface-card settings-section">
         <div class="section-head">
           <h3>{{ t("语言") }}</h3>
-          <small>{{ t("选择管理窗口的显示语言") }}</small>
+          <small>{{ t("管理窗口和托盘菜单使用同一种语言") }}</small>
         </div>
         <div class="setting-row">
           <div class="setting-meta">
@@ -182,8 +182,18 @@ function formatBytes(bytes: number): string {
           </div>
           <div class="setting-ctrl">
             <div class="segmented" role="radiogroup" :aria-label="t('语言')">
-              <button data-language="en" type="button" role="radio" :aria-checked="language === 'en'" :class="{ active: language === 'en' }" @click="setLanguage('en')">English</button>
-              <button data-language="zh-CN" type="button" role="radio" :aria-checked="language === 'zh-CN'" :class="{ active: language === 'zh-CN' }" @click="setLanguage('zh-CN')" lang="zh-CN">简体中文</button>
+              <button
+                v-for="mode in (['system', 'en', 'zh-CN'] as const)"
+                :key="mode"
+                :data-language="mode"
+                type="button"
+                role="radio"
+                :lang="mode === 'system' ? language : mode"
+                :disabled="pending || !ready || !settingsSynced"
+                :aria-checked="(settings.language ?? 'system') === mode"
+                :class="{ active: (settings.language ?? 'system') === mode }"
+                @click="emit('update-setting', { language: mode })"
+              >{{ mode === 'system' ? t("跟随系统") : mode === 'en' ? "English" : "简体中文" }}</button>
             </div>
           </div>
         </div>

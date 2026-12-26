@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { version } from "../package.json";
-import { t, language } from "./composables/useI18n";
+import { t, language, initialLanguage, setLanguage, type Language } from "./composables/useI18n";
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { Plus, RefreshCw, Eraser, CheckCircle2, AlertCircle } from "@lucide/vue";
@@ -292,13 +292,14 @@ const startupNotice = computed<StartupNotice | null>(() => {
   return null;
 });
 
-function applySettings(next?: Partial<AppSettings>, version?: number) {
+function applySettings(next?: Partial<AppSettings>, version?: number, systemLanguage?: Language) {
   if (!next) return;
   if (typeof version === "number") {
     if (version < settingsVersion.value) return;
     settingsVersion.value = version;
   }
   settings.value = { ...defaultSettings(), ...next };
+  setLanguage(next.language ?? initialLanguage, systemLanguage);
   settingsSynced.value = true;
 }
 
@@ -347,9 +348,11 @@ async function refreshOnce(manual: boolean) {
     servers.value = v.servers || [];
     used.value = v.used || 0;
     logs.value = v.logs || [];
-    applySettings(v.settings, v.settingsVersion);
+    applySettings(v.settings, v.settingsVersion, v.systemLanguage);
+    const migrateLanguage = !ready.value && v.settings && !v.settings.language && initialLanguage !== "system";
     ready.value = true;
     fault.value = "";
+    if (migrateLanguage) await updateSetting({ language: initialLanguage }, true);
     if (page.value === "settings") {
       const ok = await loadDiagnostics(manual);
       if (manual && ok) tell("已刷新系统状态");
@@ -366,7 +369,7 @@ async function loadDiagnostics(refreshCache = false): Promise<boolean> {
     const d = await call("diagnostics", { refreshCache });
     diag.value = d;
     diagStale.value = false;
-    applySettings(d.settings, d.settingsVersion);
+    applySettings(d.settings, d.settingsVersion, d.systemLanguage);
     return true;
   } catch (e) {
     diagStale.value = true;
@@ -691,7 +694,7 @@ async function forceSyncSettings(): Promise<boolean> {
     const v = await call("list", { logs: false });
     servers.value = v.servers || [];
     used.value = v.used || 0;
-    applySettings(v.settings, v.settingsVersion);
+    applySettings(v.settings, v.settingsVersion, v.systemLanguage);
     if (page.value === "settings") {
       await loadDiagnostics();
     }
@@ -702,7 +705,7 @@ async function forceSyncSettings(): Promise<boolean> {
   }
 }
 
-async function updateSetting(patch: Partial<AppSettings>) {
+async function updateSetting(patch: Partial<AppSettings>, migrating = false) {
   if (pending.value || !ready.value || !settingsSynced.value) return;
   pending.value = true;
   const previous = { ...settings.value };
@@ -715,15 +718,15 @@ async function updateSetting(patch: Partial<AppSettings>) {
       expectedSettingsVersion,
     });
     if (reply.settings) {
-      applySettings(reply.settings, reply.settingsVersion);
+      applySettings(reply.settings, reply.settingsVersion, reply.systemLanguage);
     } else if (typeof reply.settingsVersion === "number") {
       settingsVersion.value = Math.max(
         settingsVersion.value,
         reply.settingsVersion,
       );
     }
-    if (reply.message) tell(reply.message);
-    if (page.value === "settings") {
+    if (reply.message && !migrating) tell(reply.message);
+    if (page.value === "settings" && !migrating) {
       await loadDiagnostics();
     }
   } catch (e) {

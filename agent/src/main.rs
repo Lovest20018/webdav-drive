@@ -25,6 +25,7 @@ use windows_sys::Win32::{
 const CLASS: &str = "WebDAVDrive3.Tray";
 const TRAY: u32 = WM_APP + 1;
 const SHOW: u32 = WM_APP + 2;
+const LANGUAGE_CHANGED: u32 = WM_APP + 3;
 static OWNER: OnceLock<Shared> = OnceLock::new();
 static SIGNAL: OnceLock<mpsc::Sender<Wake>> = OnceLock::new();
 static TRAY_HWND: AtomicIsize = AtomicIsize::new(0);
@@ -196,7 +197,10 @@ fn show() {
             clean
         };
         if !exited.is_ok_and(|s| s.success()) && !CLOSING.load(Ordering::SeqCst) {
-            message("The window closed unexpectedly. Check that WebView2 Runtime is installed.\n管理窗口异常退出，请检查 WebView2 Runtime 是否已安装。");
+            message(tray_language().text(
+                "The window closed unexpectedly. Check that WebView2 Runtime is installed.",
+                "管理窗口异常退出，请检查 WebView2 Runtime 是否已安装。",
+            ));
         }
         if do_clean {
             thread::sleep(Duration::from_millis(500));
@@ -264,6 +268,7 @@ fn show() {
                     | "sync_startup"
                     | "toggle_auto"
             );
+            let saving_settings = op == "save_settings";
             let shared = owner.clone();
             let respond = send.clone();
             let worker = thread::Builder::new().spawn(move || {
@@ -271,6 +276,14 @@ fn show() {
                     json!({"error":"后台正在退出，请稍候"})
                 } else {
                     let result = handle(&shared, v).unwrap_or_else(|e| json!({"error":e}));
+                    if saving_settings && result.get("error").is_none() {
+                        let hwnd = TRAY_HWND.load(Ordering::SeqCst) as HWND;
+                        if !hwnd.is_null() {
+                            unsafe {
+                                PostMessageW(hwnd, LANGUAGE_CHANGED, 0, 0);
+                            }
+                        }
+                    }
                     if update {
                         signal(Wake::Update);
                     }
@@ -342,6 +355,37 @@ unsafe fn destroy_tray_icon() {
     slot.h = 0;
     slot.owned = false;
 }
+fn tray_language() -> model::Language {
+    OWNER.get().map(agent_language).unwrap_or_default()
+}
+
+fn menu_labels(lang: model::Language, auto_on: bool) -> [&'static str; 3] {
+    [
+        lang.text("Manage drives", "管理连接"),
+        if auto_on {
+            lang.text("Resume auto-connect", "恢复自动连接")
+        } else {
+            lang.text("Auto-connect is off", "自动连接已关闭")
+        },
+        lang.text("Exit", "退出后台"),
+    ]
+}
+
+#[test]
+fn tray_menu_uses_one_language() {
+    use model::Language::*;
+    assert_eq!(
+        menu_labels(Chinese, true),
+        ["管理连接", "恢复自动连接", "退出后台"]
+    );
+    assert_eq!(
+        menu_labels(English, true),
+        ["Manage drives", "Resume auto-connect", "Exit"]
+    );
+    assert_eq!(menu_labels(Chinese, false)[1], "自动连接已关闭");
+    assert_eq!(menu_labels(English, false)[1], "Auto-connect is off");
+}
+
 unsafe fn icon(h: HWND, op: u32) -> bool {
     let mut n = NOTIFYICONDATAW {
         cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
@@ -352,7 +396,10 @@ unsafe fn icon(h: HWND, op: u32) -> bool {
         hIcon: tray_icon(),
         ..Default::default()
     };
-    let label = wide("WebDAV Drive · Double-click to manage drives / 双击管理连接");
+    let label = wide(tray_language().text(
+        "WebDAV Drive · Double-click to manage drives",
+        "WebDAV Drive · 双击管理连接",
+    ));
     n.szTip[..label.len()].copy_from_slice(&label);
     Shell_NotifyIconW(op, &n) != 0
 }
@@ -370,29 +417,16 @@ unsafe extern "system" fn window(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRE
         TRAY if l == WM_RBUTTONUP as isize => {
             let menu = CreatePopupMenu();
             let auto_on = OWNER.get().is_none_or(is_auto_reconnect_enabled);
-            AppendMenuW(
-                menu,
-                MF_STRING,
-                1,
-                wide("Manage drives / 管理连接").as_ptr(),
-            );
-            if auto_on {
-                AppendMenuW(
-                    menu,
-                    MF_STRING,
-                    2,
-                    wide("Resume auto-connect / 恢复自动连接").as_ptr(),
-                );
+            let [manage, reconnect, exit] = menu_labels(tray_language(), auto_on);
+            AppendMenuW(menu, MF_STRING, 1, wide(manage).as_ptr());
+            let flags = if auto_on {
+                MF_STRING
             } else {
-                AppendMenuW(
-                    menu,
-                    MF_STRING | MF_GRAYED,
-                    2,
-                    wide("Auto-connect is off / 恢复自动连接（全局已关）").as_ptr(),
-                );
-            }
+                MF_STRING | MF_GRAYED
+            };
+            AppendMenuW(menu, flags, 2, wide(reconnect).as_ptr());
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
-            AppendMenuW(menu, MF_STRING, 3, wide("Exit / 退出后台").as_ptr());
+            AppendMenuW(menu, MF_STRING, 3, wide(exit).as_ptr());
             let mut pt = POINT::default();
             GetCursorPos(&mut pt);
             SetForegroundWindow(h);
@@ -420,7 +454,7 @@ unsafe extern "system" fn window(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRE
                 _ => {}
             }
         }
-        WM_SETTINGCHANGE | WM_DISPLAYCHANGE => {
+        WM_SETTINGCHANGE | WM_DISPLAYCHANGE | LANGUAGE_CHANGED => {
             icon(h, NIM_MODIFY);
         }
         WM_POWERBROADCAST if w == 18 || w == 7 => {
@@ -444,7 +478,10 @@ unsafe extern "system" fn window(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRE
                     uFlags: NIF_INFO,
                     ..Default::default()
                 };
-                let msg = wide("The agent is still running. Try again when the current task finishes.\n退出超时，后台已继续运行。请等当前操作完成后重试。");
+                let msg = wide(tray_language().text(
+                    "The agent is still running. Try again when the current task finishes.",
+                    "退出超时，后台已继续运行。请等当前操作完成后重试。",
+                ));
                 note.szInfo[..msg.len()].copy_from_slice(&msg);
                 Shell_NotifyIconW(NIM_MODIFY, &note);
                 return 0;
@@ -567,7 +604,9 @@ fn main() {
             null(),
         );
         if h.is_null() {
-            return message("Could not initialize the tray icon.\n托盘初始化失败");
+            return message(
+                tray_language().text("Could not initialize the tray icon.", "托盘初始化失败"),
+            );
         }
         TRAY_HWND.store(h as isize, Ordering::SeqCst);
         RESTART.store(
