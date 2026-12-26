@@ -1,0 +1,8 @@
+dist/
+release/
+*.log
+
+.tools/
+node_modules/
+target/
+src-tauri/gen/
